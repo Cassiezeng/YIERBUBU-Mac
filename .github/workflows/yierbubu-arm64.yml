@@ -1,15 +1,18 @@
-name: YIERBUBU Apple Silicon DMG
+name: YIERBUBU Mac ARM64 V2
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/yierbubu-arm64.yml'
 
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-15
-    timeout-minutes: 60
+    runs-on: macos-15-intel
+    timeout-minutes: 90
 
     steps:
       - name: Download YIERBUBU Source
@@ -24,34 +27,37 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Setup Rust
+      - name: Setup Rust ARM64
         run: |
           rustup default stable
           rustup target add aarch64-apple-darwin
-
-      - name: Check Apple Silicon
-        run: |
+          rustc --version
           uname -m
-          test "$(uname -m)" = "arm64"
 
       - name: Install Dependencies
         run: npm ci
 
-      - name: Build macOS ARM64 Application
+      - name: Build Apple Silicon DMG
         run: |
-          npm run tauri:build
+          npm run tauri:build -- --target aarch64-apple-darwin --bundles app,dmg
 
-      - name: Prepare DMG Installer
+      - name: Verify ARM64 Application
+        run: |
+          APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/YIERBUBU.app"
+          EXE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Contents/Info.plist")
+          lipo -verify_arch arm64 "$APP/Contents/MacOS/$EXE"
+
+      - name: Prepare Installer
         run: |
           mkdir -p output
-          cp src-tauri/target/release/bundle/dmg/*.dmg output/
+          cp src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg output/
           cd output
           shasum -a 256 *.dmg > SHA256SUMS.txt
 
-      - name: Upload Mac Installer
+      - name: Upload Installer
         uses: actions/upload-artifact@v4
         with:
-          name: YIERBUBU-Mac-Apple-Silicon
+          name: YIERBUBU-Apple-Silicon-ARM64
           path: output/
           if-no-files-found: error
           retention-days: 7
